@@ -618,7 +618,9 @@ async fn events_loop(config: AgentConfig, tx: mpsc::Sender<AgentMessage>) {
     let interval = config.events_interval();
 
     loop {
-        tokio::time::sleep(interval).await;
+        // Первый проход сразу после старта: иначе отказ по Security
+        // всплыл бы только через events_interval (по умолчанию 10 с),
+        // и оператор успел бы решить, что сборщик молча работает.
 
         // Сбор событий блокирующий (файлы, запуск journalctl), поэтому
         // выполняется в отдельном потоке пула. Сборщик передаётся по
@@ -648,28 +650,28 @@ async fn events_loop(config: AgentConfig, tx: mpsc::Sender<AgentMessage>) {
             }
         };
 
-        if events.is_empty() {
-            continue;
+        if !events.is_empty() {
+            // Ограничиваем размер пакета: контракт и Core рассчитаны
+            // на разумный объём за один обмен.
+            let batch: Vec<_> = events.into_iter().take(config.log_tail_lines).collect();
+            let count = batch.len();
+
+            tracing::debug!(events = count, "собраны события безопасности");
+
+            if tx
+                .send(AgentMessage {
+                    payload: Some(agent_message::Payload::Events(SecurityEventBatch {
+                        events: batch,
+                    })),
+                })
+                .await
+                .is_err()
+            {
+                return;
+            }
         }
 
-        // Ограничиваем размер пакета: контракт и Core рассчитаны
-        // на разумный объём за один обмен.
-        let batch: Vec<_> = events.into_iter().take(config.log_tail_lines).collect();
-        let count = batch.len();
-
-        tracing::debug!(events = count, "собраны события безопасности");
-
-        if tx
-            .send(AgentMessage {
-                payload: Some(agent_message::Payload::Events(SecurityEventBatch {
-                    events: batch,
-                })),
-            })
-            .await
-            .is_err()
-        {
-            return;
-        }
+        tokio::time::sleep(interval).await;
     }
 }
 

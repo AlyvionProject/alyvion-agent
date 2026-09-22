@@ -29,6 +29,8 @@ pub mod category {
     pub const PRIVILEGE: &str = "privilege";
     pub const SYSTEM: &str = "system";
     pub const CONFIGURATION: &str = "configuration";
+    pub const NETWORK: &str = "network";
+    pub const FILE: &str = "file";
 }
 
 /// Словарь уровней важности.
@@ -62,15 +64,17 @@ struct CollectorState {
     #[serde(default)]
     windows_bookmarks: HashMap<String, String>,
 
-    /// Проблемы каналов Windows, о которых уже сообщено.
+    /// Проблемы каналов Windows, о которых уже сообщено в ЭТОМ процессе.
     ///
-    /// ЗАЧЕМ. Нехватка прав или отсутствие канала — состояние УСТОЙЧИВОЕ:
-    /// оно не меняется от прохода к проходу. Если сообщать о нём каждый
-    /// раз, одна и та же строка писалась бы каждые несколько секунд годами
-    /// (проверено на живой ВМ: пять строк каждые 10 секунд — это около
-    /// 43 000 записей в сутки), а настоящая новая проблема потерялась бы
-    /// в этом шуме. Поэтому сообщается только о ПОЯВЛЕНИИ и УСТРАНЕНИИ.
-    #[serde(default)]
+    /// Нехватка прав — состояние устойчивое: если писать его каждый цикл,
+    /// одна строка повторялась бы каждые несколько секунд. Поэтому
+    /// сообщается только о появлении и устранении.
+    ///
+    /// На диск НЕ пишется. Иначе после перезапуска агент видел бы старый
+    /// отказ, успешное чтение принял бы за «восстановление», а при
+    /// повторном отказе промолчал бы — оператор решил бы, что Security
+    /// уже читается.
+    #[serde(skip)]
     windows_problems: Vec<String>,
 }
 
@@ -902,6 +906,29 @@ mod tests {
         let id = make_event_id("agent", "тестовая запись");
         assert_eq!(id.len(), 32, "ожидались 32 шестнадцатеричных символа");
         assert!(id.chars().all(|c| c.is_ascii_hexdigit()));
+    }
+
+    #[test]
+    fn проблемы_каналов_windows_не_переживают_перезапуск() {
+        let mut state = CollectorState::default();
+        state
+            .windows_problems
+            .push("канал Security: нет прав на чтение".to_string());
+
+        let json = serde_json::to_string(&state).unwrap();
+        assert!(
+            !json.contains("windows_problems"),
+            "жалобы каналов не должны попадать в файл состояния"
+        );
+
+        let from_old_file: CollectorState = serde_json::from_str(
+            r#"{"windows_problems":["канал Security: нет прав на чтение"]}"#,
+        )
+        .unwrap();
+        assert!(
+            from_old_file.windows_problems.is_empty(),
+            "старый файл не должен поднимать прошлый отказ"
+        );
     }
 
     #[test]
