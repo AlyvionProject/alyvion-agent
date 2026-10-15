@@ -31,6 +31,8 @@ pub mod category {
     pub const CONFIGURATION: &str = "configuration";
     pub const NETWORK: &str = "network";
     pub const FILE: &str = "file";
+    /// События средств защиты: Защитник Windows, отключение защиты.
+    pub const PROTECTION: &str = "protection";
 }
 
 /// Словарь уровней важности.
@@ -39,6 +41,7 @@ pub mod severity {
     pub const LOW: &str = "low";
     pub const MEDIUM: &str = "medium";
     pub const HIGH: &str = "high";
+    pub const CRITICAL: &str = "critical";
 }
 
 /// Позиции чтения журналов, сохраняемые между запусками агента.

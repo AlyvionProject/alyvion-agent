@@ -221,16 +221,16 @@ pub fn mapping_for(event_id: u32) -> Option<EventMapping> {
         title: "Выполнен сценарий PowerShell",
     };
     const DEFENDER_THREAT: EventMapping = EventMapping {
-        category: category::SYSTEM,
+        category: category::PROTECTION,
         action: "malware_detected",
-        severity: severity::HIGH,
+        severity: severity::CRITICAL,
         outcome: "success",
         title: "Обнаружен вредоносный код",
     };
     const DEFENDER_DISABLED: EventMapping = EventMapping {
-        category: category::SYSTEM,
+        category: category::PROTECTION,
         action: "protection_disabled",
-        severity: severity::HIGH,
+        severity: severity::CRITICAL,
         outcome: "success",
         title: "Защита в реальном времени отключена",
     };
@@ -360,6 +360,27 @@ pub fn mapping_for(event_id: u32) -> Option<EventMapping> {
         outcome: "unknown",
         title: "Активность WMI",
     };
+    // Событие 41 (Kernel-Power): система ожила после сбоя питания,
+    // «синего экрана» или принудительного отключения. Это не штатная
+    // остановка 6006 и не запись 6008 «предыдущее завершение было
+    // неожиданным» — 41 фиксирует сам момент потери питания.
+    const KERNEL_POWER_LOSS: EventMapping = EventMapping {
+        category: category::SYSTEM,
+        action: "unexpected_shutdown",
+        severity: severity::CRITICAL,
+        outcome: "failure",
+        title: "Система перезагрузилась без штатного завершения",
+    };
+    // Событие 1074 (User32): кто-то явно запросил выключение или
+    // перезагрузку. Для разбора важно, какой процесс и какая учётная
+    // запись это инициировали.
+    const SHUTDOWN_INITIATED: EventMapping = EventMapping {
+        category: category::SYSTEM,
+        action: "shutdown_initiated",
+        severity: severity::MEDIUM,
+        outcome: "success",
+        title: "Запрошено завершение работы системы",
+    };
 
     // Защита от подделки: события аудита могут быть очищены, поэтому
     // код 1102 отмечен высокой важностью — это признак сокрытия следов.
@@ -410,6 +431,8 @@ pub fn mapping_for(event_id: u32) -> Option<EventMapping> {
         21 | 25 => RDP_SESSION,
         23 | 24 => RDP_DISCONNECT,
         5858 | 5861 => WMI_ACTIVITY,
+        41 => KERNEL_POWER_LOSS,
+        1074 => SHUTDOWN_INITIATED,
         _ => return None,
     })
 }
@@ -567,6 +590,9 @@ pub struct WindowsEventRecord {
     pub timestamp_unix_ms: i64,
     /// Уровень по классификации Windows (1 — critical, 5 — verbose).
     pub level: u8,
+    /// В записи был элемент `<Level>`. Без этого ноль неотличим
+    /// от «поля не было»: ноль у Windows означает LogAlways.
+    pub level_known: bool,
     /// Именованные поля из секции EventData.
     pub data: HashMap<String, String>,
     /// Имя компьютера из секции System.
@@ -792,7 +818,10 @@ fn apply_system_field(record: &mut WindowsEventRecord, name: &str, value: &str) 
         "EventID" => record.event_id = value.trim().parse().unwrap_or(0),
         "Channel" => record.channel = value.to_string(),
         "Computer" => record.computer = value.to_string(),
-        "Level" => record.level = value.trim().parse().unwrap_or(0),
+        "Level" => {
+            record.level = value.trim().parse().unwrap_or(0);
+            record.level_known = true;
+        }
         // Номер записи уникален в журнале и не меняется. Он сохраняется
         // в общие поля, потому что на нём строится идентификатор события
         // для защиты от дубликатов.
@@ -962,12 +991,52 @@ pub fn to_security_event(mut record: WindowsEventRecord) -> Option<SecurityEvent
         event.severity = mapping.severity.to_string();
     }
 
+    // Уровень журнала Windows поднимает важность, но не снижает её.
+    // Иначе успешный вход (Level = Information) стал бы «информационным»
+    // даже там, где таблица кодов уже подняла его из-за типа входа,
+    // а очистка журнала с Level = Information перестала бы быть высокой.
+    // Critical (1) и Error (2) — порог: Warning и Information остаются
+    // на важности из таблицы.
+    if let Some(floor) = floor_from_windows_level(record.level) {
+        event.severity = severity_at_least(&event.severity, floor).to_string();
+    }
+
+    // Событие 1074 хранит процесс в param1, а учётную запись — в param7.
+    // Общий разбор принял бы param1 за имя пользователя.
+    if record.event_id == 1074 {
+        let account = record.get_meaningful("param7");
+        if !account.is_empty() {
+            event.user = account;
+        }
+        let process = record.get_meaningful("param1");
+        if !process.is_empty() {
+            event.process_name = process;
+        }
+        let kind = record.get_meaningful("param5");
+        if !kind.is_empty() {
+            event
+                .raw_fields
+                .insert("shutdown_type".to_string(), kind);
+        }
+        let reason = record.get_meaningful("param3");
+        if !reason.is_empty() {
+            event
+                .raw_fields
+                .insert("shutdown_reason".to_string(), reason);
+        }
+    }
+
     // Описание формируется из заголовка и уточняющих полей, потому что
     // текст самого события локализован и в сыром виде бесполезен.
     event.message = build_message(mapping.title, &record, &event);
 
     // Номер канала и код события сохраняем как есть: по ним оператор
     // найдёт запись в оснастке «Просмотр событий».
+    if record.level_known {
+        event
+            .raw_fields
+            .insert("windows_level".to_string(), record.level.to_string());
+    }
     event
         .raw_fields
         .insert("windows_event_id".to_string(), record.event_id.to_string());
@@ -1052,6 +1121,38 @@ fn logon_type_label(value: &str) -> Option<&'static str> {
         "10" => Some("удалённый рабочий стол"),
         "11" => Some("кэшированные учётные данные"),
         _ => None,
+    }
+}
+
+/// Поднимает важность до порога, заданного уровнем журнала Windows.
+///
+/// Числа — из перечисления Windows: 1 Critical, 2 Error, 3 Warning,
+/// 4 Information, 5 Verbose. Warning не трогаем: у Защитника обнаружение
+/// часто приходит как Warning, а важность уже выставлена таблицей кодов.
+fn floor_from_windows_level(level: u8) -> Option<&'static str> {
+    match level {
+        1 => Some(severity::CRITICAL),
+        2 => Some(severity::HIGH),
+        _ => None,
+    }
+}
+
+fn severity_rank(value: &str) -> u8 {
+    match value {
+        severity::INFO => 0,
+        severity::LOW => 1,
+        severity::MEDIUM => 2,
+        severity::HIGH => 3,
+        severity::CRITICAL => 4,
+        _ => 0,
+    }
+}
+
+fn severity_at_least<'a>(current: &'a str, floor: &'a str) -> &'a str {
+    if severity_rank(floor) > severity_rank(current) {
+        floor
+    } else {
+        current
     }
 }
 
@@ -1531,6 +1632,127 @@ mod tests {
         let record = parse_event_xml(LOGON_SUCCESS_XML).unwrap();
         assert_eq!(record.get_meaningful("TargetUserName"), "operator");
         assert_eq!(record.get_meaningful("IpAddress"), "192.168.1.50");
+    }
+
+    fn system_event_xml(event_id: u32, level: u8, event_data: &str) -> String {
+        format!(
+            r#"<Event><System>
+                <Provider Name="Microsoft-Windows-Kernel-Power"/>
+                <EventID>{event_id}</EventID>
+                <Level>{level}</Level>
+                <TimeCreated SystemTime="2026-09-16T14:05:47.1234567Z"/>
+                <Channel>System</Channel>
+                <Computer>WIN10-VM</Computer>
+                <EventRecordID>42</EventRecordID>
+            </System>
+            {event_data}
+            </Event>"#
+        )
+    }
+
+    #[test]
+    fn уровень_windows_поднимает_важность_и_не_снижает_её() {
+        // 6006 — штатная остановка, в таблице это info.
+        let raised = to_security_event(
+            parse_event_xml(&system_event_xml(6006, 1, "<EventData/>")).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(raised.severity, severity::CRITICAL);
+        assert_eq!(
+            raised.raw_fields.get("windows_level").map(String::as_str),
+            Some("1")
+        );
+
+        let error_level = to_security_event(
+            parse_event_xml(&system_event_xml(6006, 2, "<EventData/>")).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(error_level.severity, severity::HIGH);
+
+        // Information (Level 4) не должен опускать высокую важность очистки журнала.
+        let cleared = to_security_event(parse_event_xml(LOG_CLEARED_XML).unwrap()).unwrap();
+        assert_eq!(cleared.severity, severity::HIGH);
+        assert_eq!(
+            cleared.raw_fields.get("windows_level").map(String::as_str),
+            Some("4")
+        );
+
+        // Warning не поднимает info: иначе каждый шум журнала стал бы средним.
+        let warning = to_security_event(
+            parse_event_xml(&system_event_xml(6006, 3, "<EventData/>")).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(warning.severity, severity::INFO);
+    }
+
+    #[test]
+    fn потеря_питания_и_запрос_завершения_различаются() {
+        let power = to_security_event(
+            parse_event_xml(&system_event_xml(
+                41,
+                1,
+                r#"<EventData><Data Name="BugcheckCode">159</Data></EventData>"#,
+            ))
+            .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(power.action, "unexpected_shutdown");
+        assert_eq!(power.severity, severity::CRITICAL);
+        assert_eq!(power.category, category::SYSTEM);
+        assert_eq!(
+            power.raw_fields.get("BugcheckCode").map(String::as_str),
+            Some("159")
+        );
+
+        let shutdown = to_security_event(
+            parse_event_xml(&system_event_xml(
+                1074,
+                4,
+                r#"<EventData>
+                    <Data Name="param1">C:\Windows\System32\shutdown.exe</Data>
+                    <Data Name="param3">Other (Unplanned)</Data>
+                    <Data Name="param5">restart</Data>
+                    <Data Name="param7">WIN10-VM\operator</Data>
+                </EventData>"#,
+            ))
+            .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(shutdown.action, "shutdown_initiated");
+        assert_eq!(shutdown.severity, severity::MEDIUM);
+        assert_eq!(shutdown.user, r"WIN10-VM\operator");
+        assert_eq!(
+            shutdown.process_name,
+            r"C:\Windows\System32\shutdown.exe"
+        );
+        assert_eq!(
+            shutdown.raw_fields.get("shutdown_type").map(String::as_str),
+            Some("restart")
+        );
+        assert_eq!(
+            shutdown
+                .raw_fields
+                .get("shutdown_reason")
+                .map(String::as_str),
+            Some("Other (Unplanned)")
+        );
+        assert!(shutdown.message.contains("shutdown.exe"));
+    }
+
+    #[test]
+    fn обнаружение_защитника_критическое_и_в_категории_защиты() {
+        let threat = mapping_for(1116).unwrap();
+        assert_eq!(threat.category, category::PROTECTION);
+        assert_eq!(threat.severity, severity::CRITICAL);
+        assert_eq!(threat.action, "malware_detected");
+
+        let disabled = mapping_for(5001).unwrap();
+        assert_eq!(disabled.category, category::PROTECTION);
+        assert_eq!(disabled.severity, severity::CRITICAL);
+        assert_eq!(disabled.action, "protection_disabled");
+
+        assert!(mapping_for(41).is_some());
+        assert!(mapping_for(1074).is_some());
     }
 
 }
