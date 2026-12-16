@@ -221,11 +221,165 @@ pub fn mapping_for(event_id: u32) -> Option<EventMapping> {
         title: "Выполнен сценарий PowerShell",
     };
     const DEFENDER_THREAT: EventMapping = EventMapping {
-        category: category::SYSTEM,
+        category: category::PROTECTION,
         action: "malware_detected",
-        severity: severity::HIGH,
+        severity: severity::CRITICAL,
         outcome: "success",
         title: "Обнаружен вредоносный код",
+    };
+    const DEFENDER_DISABLED: EventMapping = EventMapping {
+        category: category::PROTECTION,
+        action: "protection_disabled",
+        severity: severity::CRITICAL,
+        outcome: "success",
+        title: "Защита в реальном времени отключена",
+    };
+    const AUDIT_LOG_SERVICE: EventMapping = EventMapping {
+        category: category::SYSTEM,
+        action: "log_service_shutdown",
+        severity: severity::HIGH,
+        outcome: "success",
+        title: "Служба журнала событий остановлена",
+    };
+    const SYSTEM_TIME_CHANGED: EventMapping = EventMapping {
+        category: category::SYSTEM,
+        action: "time_changed",
+        severity: severity::MEDIUM,
+        outcome: "success",
+        title: "Изменено системное время",
+    };
+    const UNEXPECTED_SHUTDOWN: EventMapping = EventMapping {
+        category: category::SYSTEM,
+        action: "unexpected_shutdown",
+        severity: severity::MEDIUM,
+        outcome: "failure",
+        title: "Неожиданная остановка системы",
+    };
+    const SCHEDULED_TASK_DELETED: EventMapping = EventMapping {
+        category: category::CONFIGURATION,
+        action: "task_deleted",
+        severity: severity::MEDIUM,
+        outcome: "success",
+        title: "Удалена задача планировщика",
+    };
+    const KERBEROS_TGT: EventMapping = EventMapping {
+        category: category::AUTHENTICATION,
+        action: "kerberos_tgt",
+        severity: severity::INFO,
+        outcome: "success",
+        title: "Выдан билет Kerberos TGT",
+    };
+    const KERBEROS_TGS: EventMapping = EventMapping {
+        category: category::AUTHENTICATION,
+        action: "kerberos_tgs",
+        severity: severity::INFO,
+        outcome: "success",
+        title: "Выдан служебный билет Kerberos",
+    };
+    const KERBEROS_PREAUTH_FAILED: EventMapping = EventMapping {
+        category: category::AUTHENTICATION,
+        action: "login",
+        severity: severity::MEDIUM,
+        outcome: "failure",
+        title: "Отказ предварительной проверки Kerberos",
+    };
+    const NTLM_AUTH: EventMapping = EventMapping {
+        category: category::AUTHENTICATION,
+        action: "ntlm_auth",
+        severity: severity::LOW,
+        outcome: "unknown",
+        title: "Проверка учётных данных NTLM",
+    };
+    const RDP_RECONNECT: EventMapping = EventMapping {
+        category: category::AUTHENTICATION,
+        action: "rdp_reconnect",
+        severity: severity::LOW,
+        outcome: "success",
+        title: "Сеанс удалённого рабочего стола восстановлен",
+    };
+    const RDP_DISCONNECT: EventMapping = EventMapping {
+        category: category::AUTHENTICATION,
+        action: "rdp_disconnect",
+        severity: severity::INFO,
+        outcome: "success",
+        title: "Сеанс удалённого рабочего стола разорван",
+    };
+    const RDP_SESSION: EventMapping = EventMapping {
+        category: category::AUTHENTICATION,
+        action: "rdp_session",
+        severity: severity::LOW,
+        outcome: "success",
+        title: "Сеанс удалённого рабочего стола",
+    };
+    const RDP_DENIED: EventMapping = EventMapping {
+        category: category::AUTHENTICATION,
+        action: "rdp_denied",
+        severity: severity::MEDIUM,
+        outcome: "failure",
+        title: "Отказано в подключении к удалённому рабочему столу",
+    };
+    const WORKSTATION_LOCKED: EventMapping = EventMapping {
+        category: category::AUTHENTICATION,
+        action: "lock",
+        severity: severity::INFO,
+        outcome: "success",
+        title: "Рабочая станция заблокирована",
+    };
+    const WORKSTATION_UNLOCKED: EventMapping = EventMapping {
+        category: category::AUTHENTICATION,
+        action: "unlock",
+        severity: severity::INFO,
+        outcome: "success",
+        title: "Рабочая станция разблокирована",
+    };
+    const AUDIT_POLICY_CHANGED: EventMapping = EventMapping {
+        category: category::CONFIGURATION,
+        action: "audit_policy_changed",
+        severity: severity::HIGH,
+        outcome: "success",
+        title: "Изменена политика аудита",
+    };
+    const USER_CHANGED: EventMapping = EventMapping {
+        category: category::CONFIGURATION,
+        action: "user_changed",
+        severity: severity::MEDIUM,
+        outcome: "success",
+        title: "Изменена учётная запись",
+    };
+    const USER_UNLOCKED: EventMapping = EventMapping {
+        category: category::AUTHENTICATION,
+        action: "account_unlocked",
+        severity: severity::MEDIUM,
+        outcome: "success",
+        title: "Учётная запись разблокирована",
+    };
+    const WMI_ACTIVITY: EventMapping = EventMapping {
+        category: category::PROCESS,
+        action: "wmi_activity",
+        severity: severity::MEDIUM,
+        outcome: "unknown",
+        title: "Активность WMI",
+    };
+    // Событие 41 (Kernel-Power): система ожила после сбоя питания,
+    // «синего экрана» или принудительного отключения. Это не штатная
+    // остановка 6006 и не запись 6008 «предыдущее завершение было
+    // неожиданным» — 41 фиксирует сам момент потери питания.
+    const KERNEL_POWER_LOSS: EventMapping = EventMapping {
+        category: category::SYSTEM,
+        action: "unexpected_shutdown",
+        severity: severity::CRITICAL,
+        outcome: "failure",
+        title: "Система перезагрузилась без штатного завершения",
+    };
+    // Событие 1074 (User32): кто-то явно запросил выключение или
+    // перезагрузку. Для разбора важно, какой процесс и какая учётная
+    // запись это инициировали.
+    const SHUTDOWN_INITIATED: EventMapping = EventMapping {
+        category: category::SYSTEM,
+        action: "shutdown_initiated",
+        severity: severity::MEDIUM,
+        outcome: "success",
+        title: "Запрошено завершение работы системы",
     };
 
     // Защита от подделки: события аудита могут быть очищены, поэтому
@@ -246,17 +400,156 @@ pub fn mapping_for(event_id: u32) -> Option<EventMapping> {
         4723 | 4724 => USER_PASSWORD_CHANGED,
         4732 | 4728 => GROUP_MEMBER_ADDED,
         4733 | 4729 => GROUP_MEMBER_REMOVED,
+        1100 => AUDIT_LOG_SERVICE,
         1102 => AUDIT_LOG_CLEARED,
+        104 => AUDIT_LOG_CLEARED,
+        4616 => SYSTEM_TIME_CHANGED,
+        4697 => SERVICE_INSTALLED,
         7045 => SERVICE_INSTALLED,
         7036 => SERVICE_STATE_CHANGED,
         7031 | 7034 => SERVICE_CRASHED,
         6005 => SYSTEM_STARTUP,
         6006 => SYSTEM_SHUTDOWN,
-        4698 => SCHEDULED_TASK_CREATED,
+        6008 => UNEXPECTED_SHUTDOWN,
+        4698 | 106 => SCHEDULED_TASK_CREATED,
+        4699 | 141 => SCHEDULED_TASK_DELETED,
         4103 | 4104 => POWERSHELL_SCRIPT,
-        1116 | 1117 => DEFENDER_THREAT,
+        1116 | 1117 | 1006 => DEFENDER_THREAT,
+        5001 => DEFENDER_DISABLED,
+        4768 => KERBEROS_TGT,
+        4769 => KERBEROS_TGS,
+        4771 => KERBEROS_PREAUTH_FAILED,
+        4776 => NTLM_AUTH,
+        4778 => RDP_RECONNECT,
+        4779 => RDP_DISCONNECT,
+        4800 => WORKSTATION_LOCKED,
+        4801 => WORKSTATION_UNLOCKED,
+        4719 => AUDIT_POLICY_CHANGED,
+        4738 => USER_CHANGED,
+        4767 => USER_UNLOCKED,
+        4825 => RDP_DENIED,
+        21 | 25 => RDP_SESSION,
+        23 | 24 => RDP_DISCONNECT,
+        5858 | 5861 => WMI_ACTIVITY,
+        41 => KERNEL_POWER_LOSS,
+        1074 => SHUTDOWN_INITIATED,
         _ => return None,
     })
+}
+
+/// Sysmon использует СОБСТВЕННУЮ нумерацию (1 — процесс, 3 — сеть, …),
+/// не совпадающую с кодами журнала Security. Без отдельной таблицы
+/// события Sysmon отбрасывались бы как «незначимые».
+pub fn mapping_for_sysmon(event_id: u32) -> Option<EventMapping> {
+    Some(match event_id {
+        1 => EventMapping {
+            category: category::PROCESS,
+            action: "process_start",
+            severity: severity::LOW,
+            outcome: "success",
+            title: "Sysmon: создан процесс",
+        },
+        3 => EventMapping {
+            category: category::NETWORK,
+            action: "network_connect",
+            severity: severity::LOW,
+            outcome: "success",
+            title: "Sysmon: сетевое соединение",
+        },
+        5 => EventMapping {
+            category: category::PROCESS,
+            action: "process_stop",
+            severity: severity::INFO,
+            outcome: "success",
+            title: "Sysmon: процесс завершён",
+        },
+        6 => EventMapping {
+            category: category::SYSTEM,
+            action: "driver_loaded",
+            severity: severity::MEDIUM,
+            outcome: "success",
+            title: "Sysmon: загружен драйвер",
+        },
+        8 => EventMapping {
+            category: category::PROCESS,
+            action: "remote_thread",
+            severity: severity::HIGH,
+            outcome: "success",
+            title: "Sysmon: удалённый поток в другом процессе",
+        },
+        10 => EventMapping {
+            category: category::PROCESS,
+            action: "process_access",
+            severity: severity::MEDIUM,
+            outcome: "success",
+            title: "Sysmon: доступ к чужому процессу",
+        },
+        11 => EventMapping {
+            category: category::FILE,
+            action: "file_create",
+            severity: severity::LOW,
+            outcome: "success",
+            title: "Sysmon: создан файл",
+        },
+        12 | 13 | 14 => EventMapping {
+            category: category::CONFIGURATION,
+            action: "registry",
+            severity: severity::LOW,
+            outcome: "success",
+            title: "Sysmon: изменение реестра",
+        },
+        15 => EventMapping {
+            category: category::FILE,
+            action: "alternate_stream",
+            severity: severity::MEDIUM,
+            outcome: "success",
+            title: "Sysmon: поток NTFS (ADS)",
+        },
+        17 | 18 => EventMapping {
+            category: category::PROCESS,
+            action: "named_pipe",
+            severity: severity::MEDIUM,
+            outcome: "success",
+            title: "Sysmon: именованный канал",
+        },
+        19 | 20 | 21 => EventMapping {
+            category: category::PROCESS,
+            action: "wmi_activity",
+            severity: severity::HIGH,
+            outcome: "success",
+            title: "Sysmon: подписка WMI",
+        },
+        22 => EventMapping {
+            category: category::NETWORK,
+            action: "dns_query",
+            severity: severity::LOW,
+            outcome: "success",
+            title: "Sysmon: DNS-запрос",
+        },
+        23 | 26 => EventMapping {
+            category: category::FILE,
+            action: "file_delete",
+            severity: severity::MEDIUM,
+            outcome: "success",
+            title: "Sysmon: удаление файла",
+        },
+        25 => EventMapping {
+            category: category::PROCESS,
+            action: "process_tampering",
+            severity: severity::HIGH,
+            outcome: "success",
+            title: "Sysmon: подмена образа процесса",
+        },
+        _ => return None,
+    })
+}
+
+fn mapping_for_record(record: &WindowsEventRecord) -> Option<EventMapping> {
+    if record.channel.eq_ignore_ascii_case(SYSMON_CHANNEL) {
+        mapping_for_sysmon(record.event_id).or_else(|| mapping_for(record.event_id))
+    } else {
+        mapping_for(record.event_id)
+    }
 }
 
 /// Каналы журнала, которые агент опрашивает по умолчанию.
@@ -270,11 +563,15 @@ pub fn mapping_for(event_id: u32) -> Option<EventMapping> {
 /// выполнения сценариев остались бы незамеченными.
 pub const POWERSHELL_CORE_CHANNEL: &str = "PowerShellCore/Operational";
 
-pub const DEFAULT_CHANNELS: [&str; 4] = [
+pub const DEFAULT_CHANNELS: &[&str] = &[
     "Security",
     "System",
     "Application",
     "Microsoft-Windows-PowerShell/Operational",
+    "Microsoft-Windows-Windows Defender/Operational",
+    "Microsoft-Windows-TaskScheduler/Operational",
+    "Microsoft-Windows-WMI-Activity/Operational",
+    "Microsoft-Windows-TerminalServices-LocalSessionManager/Operational",
 ];
 
 /// Sysmon пишет в отдельный канал и устанавливается отдельно.
@@ -293,6 +590,9 @@ pub struct WindowsEventRecord {
     pub timestamp_unix_ms: i64,
     /// Уровень по классификации Windows (1 — critical, 5 — verbose).
     pub level: u8,
+    /// В записи был элемент `<Level>`. Без этого ноль неотличим
+    /// от «поля не было»: ноль у Windows означает LogAlways.
+    pub level_known: bool,
     /// Именованные поля из секции EventData.
     pub data: HashMap<String, String>,
     /// Имя компьютера из секции System.
@@ -518,7 +818,10 @@ fn apply_system_field(record: &mut WindowsEventRecord, name: &str, value: &str) 
         "EventID" => record.event_id = value.trim().parse().unwrap_or(0),
         "Channel" => record.channel = value.to_string(),
         "Computer" => record.computer = value.to_string(),
-        "Level" => record.level = value.trim().parse().unwrap_or(0),
+        "Level" => {
+            record.level = value.trim().parse().unwrap_or(0);
+            record.level_known = true;
+        }
         // Номер записи уникален в журнале и не меняется. Он сохраняется
         // в общие поля, потому что на нём строится идентификатор события
         // для защиты от дубликатов.
@@ -561,7 +864,7 @@ pub fn parse_windows_time(raw: &str) -> Option<i64> {
 /// Windows объёмный, и отправлять в Core весь поток бессмысленно —
 /// в нём утонули бы реальные инциденты.
 pub fn to_security_event(mut record: WindowsEventRecord) -> Option<SecurityEvent> {
-    let mapping = mapping_for(record.event_id)?;
+    let mut mapping = mapping_for_record(&record)?;
 
     let source = if record.channel.eq_ignore_ascii_case(SYSMON_CHANNEL) {
         SOURCE_SYSMON
@@ -611,11 +914,25 @@ pub fn to_security_event(mut record: WindowsEventRecord) -> Option<SecurityEvent
     };
 
     // Адрес источника: важен для разбора попыток входа.
-    event.source_ip = ["IpAddress", "SourceNetworkAddress", "ClientAddress", "Address"]
+    event.source_ip = [
+        "IpAddress",
+        "SourceNetworkAddress",
+        "ClientAddress",
+        "SourceIp",
+        "Address",
+    ]
         .iter()
         .map(|key| record.get_meaningful(key))
         .find(|value| !value.is_empty() && is_ip_like(value))
         .unwrap_or_default();
+
+    if event.dest_ip.is_empty() {
+        event.dest_ip = ["DestinationIp", "DestAddress"]
+            .iter()
+            .map(|key| record.get_meaningful(key))
+            .find(|value| !value.is_empty() && is_ip_like(value) && value != &event.source_ip)
+            .unwrap_or_default();
+    }
 
     // Процесс и его идентификатор.
     event.process_name = [
@@ -634,8 +951,6 @@ pub fn to_security_event(mut record: WindowsEventRecord) -> Option<SecurityEvent
         .find_map(|key| parse_pid(record.get(key)))
         .unwrap_or(0);
 
-    // Командная строка процесса — ключевой признак при разборе
-    // подозрительной активности.
     if let Some(command_line) = [
         "CommandLine",
         "ProcessCommandLine",
@@ -650,12 +965,78 @@ pub fn to_security_event(mut record: WindowsEventRecord) -> Option<SecurityEvent
             .insert("command_line".to_string(), command_line);
     }
 
+    // Командная строка процесса — ключевой признак при разборе
+    // подозрительной активности.
+    if let Some(parent) = ["ParentImage", "ParentProcessName", "CreatorProcessName"]
+        .iter()
+        .map(|key| record.get_meaningful(key))
+        .find(|value| !value.is_empty())
+    {
+        event
+            .raw_fields
+            .insert("parent_process".to_string(), parent);
+    }
+
+    let logon_type = record.get_meaningful("LogonType");
+    if !logon_type.is_empty() {
+        event
+            .raw_fields
+            .insert("logon_type".to_string(), logon_type.clone());
+        if let Some(label) = logon_type_label(&logon_type) {
+            event
+                .raw_fields
+                .insert("logon_type_label".to_string(), label.to_string());
+        }
+        mapping = apply_logon_type_severity(mapping, record.event_id, &logon_type);
+        event.severity = mapping.severity.to_string();
+    }
+
+    // Уровень журнала Windows поднимает важность, но не снижает её.
+    // Иначе успешный вход (Level = Information) стал бы «информационным»
+    // даже там, где таблица кодов уже подняла его из-за типа входа,
+    // а очистка журнала с Level = Information перестала бы быть высокой.
+    // Critical (1) и Error (2) — порог: Warning и Information остаются
+    // на важности из таблицы.
+    if let Some(floor) = floor_from_windows_level(record.level) {
+        event.severity = severity_at_least(&event.severity, floor).to_string();
+    }
+
+    // Событие 1074 хранит процесс в param1, а учётную запись — в param7.
+    // Общий разбор принял бы param1 за имя пользователя.
+    if record.event_id == 1074 {
+        let account = record.get_meaningful("param7");
+        if !account.is_empty() {
+            event.user = account;
+        }
+        let process = record.get_meaningful("param1");
+        if !process.is_empty() {
+            event.process_name = process;
+        }
+        let kind = record.get_meaningful("param5");
+        if !kind.is_empty() {
+            event
+                .raw_fields
+                .insert("shutdown_type".to_string(), kind);
+        }
+        let reason = record.get_meaningful("param3");
+        if !reason.is_empty() {
+            event
+                .raw_fields
+                .insert("shutdown_reason".to_string(), reason);
+        }
+    }
+
     // Описание формируется из заголовка и уточняющих полей, потому что
     // текст самого события локализован и в сыром виде бесполезен.
     event.message = build_message(mapping.title, &record, &event);
 
     // Номер канала и код события сохраняем как есть: по ним оператор
     // найдёт запись в оснастке «Просмотр событий».
+    if record.level_known {
+        event
+            .raw_fields
+            .insert("windows_level".to_string(), record.level.to_string());
+    }
     event
         .raw_fields
         .insert("windows_event_id".to_string(), record.event_id.to_string());
@@ -705,7 +1086,15 @@ fn build_message(title: &str, record: &WindowsEventRecord, event: &SecurityEvent
     if !event.process_name.is_empty() {
         parts.push(format!("процесс: {}", event.process_name));
     }
-    if record.event_id == 4688 {
+    if let Some(logon) = event.raw_fields.get("logon_type_label") {
+        parts.push(format!("тип входа: {logon}"));
+    } else if let Some(logon) = event.raw_fields.get("logon_type") {
+        parts.push(format!("тип входа: {logon}"));
+    }
+    if let Some(parent) = event.raw_fields.get("parent_process") {
+        parts.push(format!("родитель: {parent}"));
+    }
+    if record.event_id == 4688 || record.event_id == 1 {
         let command_line = record.get_meaningful("CommandLine");
         if !command_line.is_empty() {
             parts.push(format!("команда: {command_line}"));
@@ -718,6 +1107,68 @@ fn build_message(title: &str, record: &WindowsEventRecord, event: &SecurityEvent
         record.event_id,
         record.channel
     )
+}
+
+fn logon_type_label(value: &str) -> Option<&'static str> {
+    match value.trim() {
+        "2" => Some("интерактивный"),
+        "3" => Some("сеть"),
+        "4" => Some("пакетное задание"),
+        "5" => Some("служба"),
+        "7" => Some("разблокировка"),
+        "8" => Some("сеть, открытый пароль"),
+        "9" => Some("явные учётные данные"),
+        "10" => Some("удалённый рабочий стол"),
+        "11" => Some("кэшированные учётные данные"),
+        _ => None,
+    }
+}
+
+/// Поднимает важность до порога, заданного уровнем журнала Windows.
+///
+/// Числа — из перечисления Windows: 1 Critical, 2 Error, 3 Warning,
+/// 4 Information, 5 Verbose. Warning не трогаем: у Защитника обнаружение
+/// часто приходит как Warning, а важность уже выставлена таблицей кодов.
+fn floor_from_windows_level(level: u8) -> Option<&'static str> {
+    match level {
+        1 => Some(severity::CRITICAL),
+        2 => Some(severity::HIGH),
+        _ => None,
+    }
+}
+
+fn severity_rank(value: &str) -> u8 {
+    match value {
+        severity::INFO => 0,
+        severity::LOW => 1,
+        severity::MEDIUM => 2,
+        severity::HIGH => 3,
+        severity::CRITICAL => 4,
+        _ => 0,
+    }
+}
+
+fn severity_at_least<'a>(current: &'a str, floor: &'a str) -> &'a str {
+    if severity_rank(floor) > severity_rank(current) {
+        floor
+    } else {
+        current
+    }
+}
+
+fn apply_logon_type_severity(
+    mapping: EventMapping,
+    event_id: u32,
+    logon_type: &str,
+) -> EventMapping {
+    let mut updated = mapping;
+    match (event_id, logon_type.trim()) {
+        (4625, "10") | (4625, "8") => updated.severity = severity::HIGH,
+        (4624, "10") => updated.severity = severity::LOW,
+        (4624, "8") => updated.severity = severity::MEDIUM,
+        _ => {}
+    }
+    updated
 }
 
 /// Идентификатор события для защиты от дубликатов.
@@ -1057,7 +1508,7 @@ mod tests {
     fn таблица_кодов_покрывает_ключевые_события_безопасности() {
         // Проверяем, что критичные для ИБ коды вообще присутствуют:
         // очистка журнала, неудачный вход, создание учётной записи.
-        for code in [1102u32, 4625, 4720, 4688, 7045, 4740] {
+        for code in [1102u32, 4625, 4720, 4688, 7045, 4740, 4768, 4771, 4719, 4697] {
             assert!(
                 mapping_for(code).is_some(),
                 "код {code} должен быть значимым для ИБ"
@@ -1065,6 +1516,46 @@ mod tests {
         }
 
         assert!(mapping_for(1000).is_none(), "обычное падение приложения не значимо");
+        assert!(mapping_for_sysmon(1).is_some());
+        assert!(mapping_for_sysmon(8).is_some());
+        assert!(mapping_for_sysmon(7).is_none(), "загрузка образов слишком шумная");
+    }
+
+    #[test]
+    fn удалённый_вход_помечается_в_событии() {
+        let event = to_security_event(parse_event_xml(LOGON_SUCCESS_XML).unwrap()).unwrap();
+        assert_eq!(event.raw_fields.get("logon_type").map(String::as_str), Some("10"));
+        assert_eq!(
+            event.raw_fields.get("logon_type_label").map(String::as_str),
+            Some("удалённый рабочий стол")
+        );
+        assert!(event.message.contains("удалённый рабочий стол"));
+        assert_eq!(event.severity, severity::LOW);
+    }
+
+    #[test]
+    fn sysmon_создание_процесса_не_отбрасывается() {
+        let xml = r#"<Event><System>
+            <Provider Name="Microsoft-Windows-Sysmon"/>
+            <EventID>1</EventID>
+            <TimeCreated SystemTime="2026-09-16T14:05:47.1234567Z"/>
+            <Channel>Microsoft-Windows-Sysmon/Operational</Channel>
+            <Computer>WIN10-VM</Computer>
+            <EventRecordID>9</EventRecordID>
+        </System>
+        <EventData>
+            <Data Name="Image">C:\Windows\System32\cmd.exe</Data>
+            <Data Name="CommandLine">cmd.exe /c whoami</Data>
+            <Data Name="ParentImage">C:\Windows\explorer.exe</Data>
+            <Data Name="User">WIN10-VM\operator</Data>
+            <Data Name="ProcessId">0x1a4</Data>
+        </EventData></Event>"#;
+        let event = to_security_event(parse_event_xml(xml).unwrap()).unwrap();
+        assert_eq!(event.source, SOURCE_SYSMON);
+        assert_eq!(event.action, "process_start");
+        assert_eq!(event.process_name, r"C:\Windows\System32\cmd.exe");
+        assert_eq!(event.raw_fields.get("parent_process").map(String::as_str), Some(r"C:\Windows\explorer.exe"));
+        assert_eq!(event.pid, 420);
     }
 
     #[test]
@@ -1141,6 +1632,127 @@ mod tests {
         let record = parse_event_xml(LOGON_SUCCESS_XML).unwrap();
         assert_eq!(record.get_meaningful("TargetUserName"), "operator");
         assert_eq!(record.get_meaningful("IpAddress"), "192.168.1.50");
+    }
+
+    fn system_event_xml(event_id: u32, level: u8, event_data: &str) -> String {
+        format!(
+            r#"<Event><System>
+                <Provider Name="Microsoft-Windows-Kernel-Power"/>
+                <EventID>{event_id}</EventID>
+                <Level>{level}</Level>
+                <TimeCreated SystemTime="2026-09-16T14:05:47.1234567Z"/>
+                <Channel>System</Channel>
+                <Computer>WIN10-VM</Computer>
+                <EventRecordID>42</EventRecordID>
+            </System>
+            {event_data}
+            </Event>"#
+        )
+    }
+
+    #[test]
+    fn уровень_windows_поднимает_важность_и_не_снижает_её() {
+        // 6006 — штатная остановка, в таблице это info.
+        let raised = to_security_event(
+            parse_event_xml(&system_event_xml(6006, 1, "<EventData/>")).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(raised.severity, severity::CRITICAL);
+        assert_eq!(
+            raised.raw_fields.get("windows_level").map(String::as_str),
+            Some("1")
+        );
+
+        let error_level = to_security_event(
+            parse_event_xml(&system_event_xml(6006, 2, "<EventData/>")).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(error_level.severity, severity::HIGH);
+
+        // Information (Level 4) не должен опускать высокую важность очистки журнала.
+        let cleared = to_security_event(parse_event_xml(LOG_CLEARED_XML).unwrap()).unwrap();
+        assert_eq!(cleared.severity, severity::HIGH);
+        assert_eq!(
+            cleared.raw_fields.get("windows_level").map(String::as_str),
+            Some("4")
+        );
+
+        // Warning не поднимает info: иначе каждый шум журнала стал бы средним.
+        let warning = to_security_event(
+            parse_event_xml(&system_event_xml(6006, 3, "<EventData/>")).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(warning.severity, severity::INFO);
+    }
+
+    #[test]
+    fn потеря_питания_и_запрос_завершения_различаются() {
+        let power = to_security_event(
+            parse_event_xml(&system_event_xml(
+                41,
+                1,
+                r#"<EventData><Data Name="BugcheckCode">159</Data></EventData>"#,
+            ))
+            .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(power.action, "unexpected_shutdown");
+        assert_eq!(power.severity, severity::CRITICAL);
+        assert_eq!(power.category, category::SYSTEM);
+        assert_eq!(
+            power.raw_fields.get("BugcheckCode").map(String::as_str),
+            Some("159")
+        );
+
+        let shutdown = to_security_event(
+            parse_event_xml(&system_event_xml(
+                1074,
+                4,
+                r#"<EventData>
+                    <Data Name="param1">C:\Windows\System32\shutdown.exe</Data>
+                    <Data Name="param3">Other (Unplanned)</Data>
+                    <Data Name="param5">restart</Data>
+                    <Data Name="param7">WIN10-VM\operator</Data>
+                </EventData>"#,
+            ))
+            .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(shutdown.action, "shutdown_initiated");
+        assert_eq!(shutdown.severity, severity::MEDIUM);
+        assert_eq!(shutdown.user, r"WIN10-VM\operator");
+        assert_eq!(
+            shutdown.process_name,
+            r"C:\Windows\System32\shutdown.exe"
+        );
+        assert_eq!(
+            shutdown.raw_fields.get("shutdown_type").map(String::as_str),
+            Some("restart")
+        );
+        assert_eq!(
+            shutdown
+                .raw_fields
+                .get("shutdown_reason")
+                .map(String::as_str),
+            Some("Other (Unplanned)")
+        );
+        assert!(shutdown.message.contains("shutdown.exe"));
+    }
+
+    #[test]
+    fn обнаружение_защитника_критическое_и_в_категории_защиты() {
+        let threat = mapping_for(1116).unwrap();
+        assert_eq!(threat.category, category::PROTECTION);
+        assert_eq!(threat.severity, severity::CRITICAL);
+        assert_eq!(threat.action, "malware_detected");
+
+        let disabled = mapping_for(5001).unwrap();
+        assert_eq!(disabled.category, category::PROTECTION);
+        assert_eq!(disabled.severity, severity::CRITICAL);
+        assert_eq!(disabled.action, "protection_disabled");
+
+        assert!(mapping_for(41).is_some());
+        assert!(mapping_for(1074).is_some());
     }
 
 }

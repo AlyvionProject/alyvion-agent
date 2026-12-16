@@ -81,6 +81,19 @@ impl ChannelError {
                      он не входит в поставку Windows. Если он не нужен, \
                      оставьте sysmon = false в конфигурации"
                 ),
+                "Microsoft-Windows-Windows Defender/Operational" => format!(
+                    "канал {channel}: не найден. На этой редакции нет \
+                     журнала Защитника Windows"
+                ),
+                "Microsoft-Windows-TaskScheduler/Operational"
+                | "Microsoft-Windows-WMI-Activity/Operational"
+                | "Microsoft-Windows-TerminalServices-LocalSessionManager/Operational" => {
+                    format!(
+                        "канал {channel}: не найден. На урезанных редакциях \
+                         Windows часть журналов отсутствует — остальные каналы \
+                         читаются дальше"
+                    )
+                }
                 _ => format!(
                     "канал {channel}: не найден. Штатный канал должен \
                      существовать в любой Windows; проверьте имя канала \
@@ -583,6 +596,8 @@ mod tests {
         let channels = WindowsLogState::channels_to_poll(false);
         assert!(channels.contains(&"Security".to_string()));
         assert!(channels.contains(&"System".to_string()));
+        assert!(channels.contains(&"Microsoft-Windows-Windows Defender/Operational".to_string()));
+        assert!(channels.contains(&"Microsoft-Windows-WMI-Activity/Operational".to_string()));
         assert!(
             !channels.contains(&SYSMON_CHANNEL.to_string()),
             "Sysmon устанавливается отдельно и не должен опрашиваться по умолчанию"
