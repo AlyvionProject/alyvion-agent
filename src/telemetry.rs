@@ -235,25 +235,33 @@ mod tests {
             .filter(|p| matches!(p.thread_kind(), Some(sysinfo::ThreadKind::Userland)))
             .count();
 
+        // sysinfo показывает потоки отдельными записями только там, где
+        // читает /proc/<pid>/task (Linux). На Windows потоки в этот список
+        // не попадают, и требовать threads > 0 означало бы падать на
+        // исправном коде. В обоих случаях снимок и счётчик должны
+        // содержать только процессы.
         assert!(
-            threads > 0,
-            "тест не создал ни одного потока — проверка ничего не проверяет"
-        );
-
-        // В снимке процессов потоков быть не должно.
-        assert_eq!(
-            report.processes.len() + threads,
-            total,
+            report.processes.len() + threads <= total,
             "в снимок попали потоки: всего {total}, потоков {threads}, в снимке {}",
             report.processes.len()
         );
-
-        // Счётчик процессов тоже не должен учитывать потоки.
+        assert_eq!(
+            report.processes.len() + threads,
+            total,
+            "фильтр потоков потерял процессы или оставил потоки: всего {total}, потоков {threads}, в снимке {}",
+            report.processes.len()
+        );
         assert_eq!(
             report.process_count as usize + threads,
             total,
             "счётчик процессов учитывает потоки"
         );
+        if threads == 0 {
+            assert_eq!(
+                report.process_count as usize, total,
+                "без отдельных записей-потоков счётчик должен совпасть со списком"
+            );
+        }
 
         stop.store(true, std::sync::atomic::Ordering::Relaxed);
         for h in handles {

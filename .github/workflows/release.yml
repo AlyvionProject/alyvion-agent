@@ -11,11 +11,50 @@ permissions:
 jobs:
 
   # ==========================================================
+  # Tests. Выпуск не собирается, если модульные тесты не прошли.
+  # ==========================================================
+
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+
+      - name: Cache Cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: test-${{ matrix.os }}-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            test-${{ matrix.os }}-
+
+      - name: Test
+        run: cargo test --locked
+
+
+  # ==========================================================
   # Linux
   # ==========================================================
 
   build-linux:
     name: Build Linux x86_64
+    needs: test
     runs-on: ubuntu-latest
 
     steps:
@@ -64,6 +103,7 @@ jobs:
 
   build-windows:
     name: Build Windows x86_64
+    needs: test
     runs-on: windows-latest
 
     steps:

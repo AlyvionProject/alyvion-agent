@@ -1075,11 +1075,23 @@ mod tests {
     fn запрещён_карантин_системных_каталогов() {
         let executor = ResponseExecutor::new(true);
         let mut cmd = command(ResponseActionType::QuarantineFile);
-        cmd.param_extra = vec!["path=/proc/self/mem".to_string()];
+        // На Windows набор запрещённых каталогов другой: путь /proc там
+        // отклоняется раньше, как «не абсолютный», и проверка запрета
+        // системного каталога не выполняется.
+        let path = if cfg!(windows) {
+            r"C:\Windows\System32\kernel32.dll"
+        } else {
+            "/proc/self/mem"
+        };
+        cmd.param_extra = vec![format!("path={path}")];
 
         let result = executor.execute(&cmd);
         assert!(!result.success);
-        assert!(result.message.contains("системного пути"));
+        assert!(
+            result.message.contains("системного пути"),
+            "ожидался запрет карантина, получено: {}",
+            result.message
+        );
     }
 
     #[test]
